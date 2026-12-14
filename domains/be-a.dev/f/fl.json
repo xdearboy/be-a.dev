@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schemas/domain.schema.json",
+  "description": "Subdomain for elowenmarsh",
+  "owner": {
+    "username": "elowenmarsh"
+  },
+  "records": {
+    "CNAME": "elowenmarsh.github.io."
+  },
+  "ttl": 300
+}
