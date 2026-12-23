@@ -40,63 +40,57 @@ jobs:
             cp -r pr_code/domains/* domains/ 2>/dev/null || true
           fi
 
-      - name: Inspect Changed Files
-        id: pr-diff
-        run: |
-          FILES=$(gh pr diff ${{ github.event.pull_request.number }} --name-only)
-          echo "files<<EOF" >> $GITHUB_OUTPUT
-          echo "$FILES" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-          COUNT=$(echo "$FILES" | grep -v '^$' | wc -l | tr -d ' ')
-          echo "count=$COUNT" >> $GITHUB_OUTPUT
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
+      # Security: read untrusted PR filenames at runtime via env/CLI, never via
+      # ${{ }} rendered into the script body (GitHub expands expressions before
+      # the shell parses the step, so attacker-controlled filenames execute as
+      # shell command substitutions).
       - name: Validate Changed Domains
         id: validate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_ACTOR: ${{ github.event.pull_request.user.login }}
         run: |
-          FILES="${{ steps.pr-diff.outputs.files }}"
-          COUNT="${{ steps.pr-diff.outputs.count }}"
+          set -euo pipefail
 
-          echo "Detected $COUNT changed files:"
-          echo "$FILES"
+          mapfile -t FILES < <(gh pr diff "$PR_NUMBER" --name-only)
+          COUNT=${#FILES[@]}
 
           if [ "$COUNT" -eq 0 ]; then
             echo "No changed files detected."
             exit 0
           fi
 
-          # Verify that every changed file is strictly under domains/
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            if [[ ! "$file" =~ ^domains/ ]]; then
-              echo "PR modifies non-domain file: $file. Manual review required."
+          echo "Detected $COUNT changed files:"
+          printf '%s\n' "${FILES[@]}"
+
+          # Defense in depth: strict filename charset/layout check before any
+          # further processing, matching domains/<zone>/<shard>/<name>.json.
+          for file in "${FILES[@]}"; do
+            if [[ ! "$file" =~ ^domains/be-a\.dev/[a-z0-9]/[a-z0-9]([a-z0-9-]*[a-z0-9])?\.json$ ]]; then
+              echo "PR modifies non-domain or invalid file: $file. Manual review required."
               exit 0
             fi
-          done <<< "$FILES"
+          done
 
           if [ "$COUNT" -gt 2 ]; then
             echo "PR modifies more than 2 files ($COUNT). Manual review required."
             exit 0
           fi
 
-          # Replace newlines with spaces for validate CLI
-          FILE_LIST=$(echo "$FILES" | tr '\n' ' ')
-          ./bin/registry validate \
-            --actor "${{ github.event.pull_request.user.login }}" \
-            --files "$FILE_LIST"
-
-          # Dry-run zone compilation
+          # --files expects a comma-separated list (see cmd/registry/main.go).
+          FILE_LIST=$(IFS=,; echo "${FILES[*]}")
+          ./bin/registry validate --actor "$PR_ACTOR" --files "$FILE_LIST"
           ./bin/registry compile --out-dir ./zones
 
-          echo "can_automerge=true" >> $GITHUB_OUTPUT
+          echo "can_automerge=true" >> "$GITHUB_OUTPUT"
 
       - name: Auto-Merge Valid PR
         if: steps.validate.outputs.can_automerge == 'true'
-        run: |
-          PR_NUM="${{ github.event.pull_request.number }}"
-          echo "Auto-approving and merging PR #$PR_NUM..."
-          gh pr review "$PR_NUM" --approve --body "✅ Automated verification passed. Valid RFC 1035 record set and authorized owner."
-          gh pr merge "$PR_NUM" --squash --delete-branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          echo "Auto-approving and merging PR #$PR_NUMBER..."
+          gh pr review "$PR_NUMBER" --approve --body "✅ Automated verification passed. Valid RFC 1035 record set and authorized owner."
+          gh pr merge "$PR_NUMBER" --squash --delete-branch
