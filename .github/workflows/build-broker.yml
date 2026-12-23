@@ -22,6 +22,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push immutable broker image
+        id: push
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
@@ -29,13 +30,16 @@ jobs:
           push: true
           tags: ghcr.io/${{ github.repository }}:broker-${{ github.sha }}
       - name: Publish image pin
+        env:
+          IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           {
             echo "### Deploy broker image"
             echo
             echo '```'
-            echo "ghcr.io/${GITHUB_REPOSITORY}:broker-${GITHUB_SHA}"
+            echo "ghcr.io/${GITHUB_REPOSITORY}@${IMAGE_DIGEST}"
+            echo "Tag: ghcr.io/${GITHUB_REPOSITORY}:broker-${GITHUB_SHA}"
             echo '```'
             echo
-            echo "Update k8s/deploy-broker/deployment.yaml to this immutable tag, review, then apply it as a cluster administrator."
+            echo "Pin the digest in k8s/deploy-broker/deployment.yaml, review, then apply it as a cluster administrator."
           } >> "$GITHUB_STEP_SUMMARY"

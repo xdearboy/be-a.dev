@@ -24,9 +24,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: broker
-          # Replace with the immutable broker-<sha> tag printed by
-          # .github/workflows/build-broker.yml before applying this manifest.
-          image: ghcr.io/xdearboy/be-a.dev:broker-REPLACE_WITH_COMMIT_SHA
+          # Digest pinned from the successful build-broker.yml run.
+          image: ghcr.io/xdearboy/be-a.dev@sha256:68c5a7c5e854920901db59cf7f32c29cfe2fbc001d96df77feb0eae3f281dd66
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -83,9 +82,13 @@ spec:
   policyTypes: ["Ingress", "Egress"]
   ingress:
     - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: arc-runners
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: arc-runners
+            podSelector:
+              matchLabels:
+                actions.github.com/repository: be-a.dev
+                actions.github.com/scale-set-name: be-a-dev-runners
       ports:
         - protocol: TCP
           port: 8080
