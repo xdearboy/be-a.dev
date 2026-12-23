@@ -9,6 +9,7 @@ on:
       - 'pkg/compiler/**'
       - 'pkg/validator/**'
       - 'cmd/registry/**'
+      - '.github/workflows/sync-zones.yml'
 
 # Serialize with deploy.yml so an older commit cannot overwrite a newer one.
 concurrency:
