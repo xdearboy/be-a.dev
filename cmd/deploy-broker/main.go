@@ -90,7 +90,7 @@ func loadConfig() config {
 	return config{
 		addr:        envOr("BROKER_ADDR", ":8080"),
 		issuer:      issuer,
-		jwksURL:     envOr("OIDC_JWKS_URL", issuer+"/.well-known/jwks.json"),
+		jwksURL:     envOr("OIDC_JWKS_URL", issuer+"/.well-known/jwks"),
 		audience:    envOr("EXPECTED_AUDIENCE", defaultAudience),
 		repo:        envOr("EXPECTED_REPO", defaultRepo),
 		owner:       envOr("EXPECTED_OWNER", defaultOwner),
