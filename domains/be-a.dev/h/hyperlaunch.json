@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schemas/domain.schema.json",
+  "description": "Subdomain for candratrirama-cell",
+  "owner": {
+    "username": "candratrirama-cell"
+  },
+  "records": {
+    "CNAME": "hyplch.vercel.app."
+  },
+  "ttl": 300
+}
