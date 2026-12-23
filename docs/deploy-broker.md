@@ -7,10 +7,11 @@ GitHub Actions also has no Kubernetes credentials.
 ## One-time bootstrap
 
 1. Merge the broker implementation to `main`.
-2. Run the **Build Deploy Broker Image** workflow. It publishes an immutable
-   `ghcr.io/xdearboy/be-a.dev:broker-<commit-sha>` image.
+2. Run the **Build Deploy Broker Image** workflow. It publishes a
+   `broker-<commit-sha>` tag and prints the image digest in the run summary.
 3. Set `spec.template.spec.containers[name=broker].image` in
-   `k8s/deploy-broker/deployment.yaml` to that exact tag and commit the pin.
+   `k8s/deploy-broker/deployment.yaml` to the printed digest
+   (`ghcr.io/xdearboy/be-a.dev@sha256:...`) and commit the pin.
 4. As a cluster administrator, apply the broker RBAC and workload:
 
    ```sh
@@ -38,7 +39,7 @@ GitHub Actions also has no Kubernetes credentials.
 ## Broker upgrades
 
 Run **Build Deploy Broker Image** for the source commit, update the deployment
-image pin to the resulting immutable `broker-<sha>` tag, and have a cluster
+image pin to the resulting immutable digest, and have a cluster
 administrator apply the reviewed Deployment manifest. Do not let the broker
 update its own Deployment and do not use a floating `latest` tag.
 
@@ -48,6 +49,6 @@ Deployment.
 
 ## Rollback
 
-Revert the image pin to the previous known-good `broker-<sha>` and have a
+Revert the image pin to the previous known-good digest and have a
 cluster administrator apply `k8s/deploy-broker/deployment.yaml`. The Actions
 workflows should be paused during rollback if broker compatibility is in doubt.
