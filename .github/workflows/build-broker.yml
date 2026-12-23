@@ -1,0 +1,41 @@
+name: Build Deploy Broker Image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: be-a-dev-runners
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push immutable broker image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: .
+          file: Dockerfile.broker
+          push: true
+          tags: ghcr.io/${{ github.repository }}:broker-${{ github.sha }}
+      - name: Publish image pin
+        run: |
+          {
+            echo "### Deploy broker image"
+            echo
+            echo '```'
+            echo "ghcr.io/${GITHUB_REPOSITORY}:broker-${GITHUB_SHA}"
+            echo '```'
+            echo
+            echo "Update k8s/deploy-broker/deployment.yaml to this immutable tag, review, then apply it as a cluster administrator."
+          } >> "$GITHUB_STEP_SUMMARY"

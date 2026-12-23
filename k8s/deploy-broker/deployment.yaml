@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deploy-broker
+  namespace: sites
+  labels:
+    app: deploy-broker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: deploy-broker
+  template:
+    metadata:
+      labels:
+        app: deploy-broker
+    spec:
+      serviceAccountName: deploy-broker
+      imagePullSecrets:
+        - name: ghcr-secret
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: broker
+          # Replace with the immutable broker-<sha> tag printed by
+          # .github/workflows/build-broker.yml before applying this manifest.
+          image: ghcr.io/xdearboy/be-a.dev:broker-REPLACE_WITH_COMMIT_SHA
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: deploy-broker
+  namespace: sites
+spec:
+  selector:
+    app: deploy-broker
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# Only GitHub Actions runner pods can reach the broker; no public ingress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deploy-broker
+  namespace: sites
+spec:
+  podSelector:
+    matchLabels:
+      app: deploy-broker
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: arc-runners
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - ports:
+        - protocol: TCP
+          port: 443
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
