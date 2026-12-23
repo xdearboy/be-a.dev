@@ -62,17 +62,6 @@ jobs:
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=be-a-dev-deploy" \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
           test -n "$TOKEN"
-          TOKEN="$TOKEN" python3 - <<'PY'
-          import base64, json, os
-          payload = os.environ["TOKEN"].split(".")[1]
-          payload += "=" * (-len(payload) % 4)
-          claims = json.loads(base64.urlsafe_b64decode(payload))
-          for name in ("iss", "aud", "repository", "repository_owner", "ref",
-                       "event_name", "workflow_ref", "job_workflow_ref",
-                       "sha", "iat", "exp", "nbf"):
-              print(f"OIDC {name}={claims.get(name)!r}")
-          PY
-          echo "OIDC GITHUB_SHA=$GITHUB_SHA"
           curl -sS --fail-with-body --max-time 180 --retry 2 --retry-delay 2 -X POST "$BROKER_URL/portal/rollout" \
             -H "Authorization: Bearer $TOKEN" \
             -H "Content-Type: application/json" \
