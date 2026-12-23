@@ -8,30 +8,32 @@ on:
       - 'docs/**'
       - '.gitignore'
 
+# Serialize with sync-zones.yml so an older commit cannot overwrite a newer one.
+concurrency:
+  group: be-a-dev-deploy-main
+  cancel-in-progress: false
+
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  build-and-deploy:
-    name: Build & Deploy Container
+  build:
+    name: Build & Push Images
     runs-on: be-a-dev-runners
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
-        uses: docker/build-push-action@v5
+      - name: Build and push portal image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
           push: true
@@ -41,12 +43,26 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Set up kubectl
-        uses: azure/setup-kubectl@v4
-        with:
-          version: 'v1.31.0'
-
-      - name: Deploy to Kubernetes Cluster
+  # Only this job holds id-token: write; it runs no build code and no checkout.
+  deploy:
+    name: Deploy Portal via Deploy Broker
+    needs: build
+    runs-on: be-a-dev-runners
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Pin portal Deployment to pushed SHA
+        env:
+          BROKER_URL: http://deploy-broker.sites.svc.cluster.local:8080
         run: |
-          kubectl rollout restart deployment/free-domains-portal -n sites
-          kubectl rollout status deployment/free-domains-portal -n sites --timeout=120s
+          set -euo pipefail
+          TOKEN=$(curl -sS --fail-with-body --max-time 15 --retry 2 --retry-delay 1 \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=be-a-dev-deploy" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
+          test -n "$TOKEN"
+          curl -sS --fail-with-body --max-time 180 --retry 2 --retry-delay 2 -X POST "$BROKER_URL/portal/rollout" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"sha\":\"$GITHUB_SHA\"}"

@@ -4,10 +4,29 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/xdearboy/free-domains/pkg/models"
 	"github.com/xdearboy/free-domains/pkg/validator"
 )
+
+func TestSOASerialAdvancesWithinSameDay(t *testing.T) {
+	first := time.Date(2026, time.December, 23, 12, 0, 0, 0, time.UTC)
+	second := first.Add(time.Second)
+	if first.YearDay() != second.YearDay() {
+		t.Fatal("test timestamps must be on the same day")
+	}
+	if got, want := soaSerial(second), soaSerial(first)+1; got != want {
+		t.Fatalf("SOA serial did not advance: got %d, want %d", got, want)
+	}
+
+	// RFC 1982 arithmetic allows the 32-bit serial to wrap at the boundary.
+	beforeWrap := time.Unix(int64(^uint32(0)), 0)
+	afterWrap := beforeWrap.Add(time.Second)
+	if soaSerial(afterWrap) != 0 {
+		t.Fatalf("expected uint32 wrap to 0, got %d", soaSerial(afterWrap))
+	}
+}
 
 func TestCompilerGeneration(t *testing.T) {
 	v, err := validator.NewValidator(

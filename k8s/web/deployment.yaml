@@ -19,7 +19,9 @@ spec:
         - name: ghcr-secret
       containers:
         - name: web
+          # Image tag is pinned to the commit SHA by deploy-broker on each push.
           image: ghcr.io/xdearboy/be-a.dev:latest
+          imagePullPolicy: Always
           command: ["/app/registry", "serve", "--addr", ":8080", "--domains-dir", "/app/domains"]
           resources:
             requests:
