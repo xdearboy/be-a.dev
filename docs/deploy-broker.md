@@ -47,6 +47,12 @@ The portal and zone workflows are separate from broker upgrades: the broker
 only accepts the two fixed operations and has no permission to mutate its own
 Deployment.
 
+The depixel broker uses the verified API endpoint `78.17.179.5:6443` rather
+than the `kubernetes` Service VIP. On the broker's current control-plane node,
+the Service can intermittently select the node's own API address and refuse
+the connection. If the depixel API endpoint changes, update both
+`K8S_API_URL` and the matching `/32` egress rule in the NetworkPolicy.
+
 ## Rollback
 
 Revert the image pin to the previous known-good digest and have a
