@@ -6,34 +6,59 @@ on:
     paths:
       - 'domains/**'
       - 'config/**'
+      - 'pkg/compiler/**'
+      - 'pkg/validator/**'
+      - 'cmd/registry/**'
+
+# Serialize with deploy.yml so an older commit cannot overwrite a newer one.
+concurrency:
+  group: be-a-dev-deploy-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  compile-and-sync:
-    name: Compile & Sync CoreDNS Zones
+  compile:
+    name: Compile Zones
     runs-on: be-a-dev-runners
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.26'
-
-      - name: Build Registry CLI
-        run: go build -o bin/registry ./cmd/registry
-
-      - name: Compile Zones
-        run: ./bin/registry compile --out-dir ./zones
-
-      - name: Set up kubectl
-        uses: azure/setup-kubectl@v4
+      - run: go build -o bin/registry ./cmd/registry
+      - run: ./bin/registry compile --out-dir ./zones
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          version: 'v1.31.0'
+          name: compiled-zones
+          path: zones/db.be-a.dev
+          retention-days: 1
 
-      - name: Apply CoreDNS Zone ConfigMap to Cluster
+  # Only this job holds id-token: write; it runs no build code and no checkout.
+  sync:
+    name: Sync Zones via Deploy Broker
+    needs: compile
+    runs-on: be-a-dev-runners
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: compiled-zones
+          path: zones
+      - name: Sync zones via deploy broker
+        env:
+          BROKER_URL: http://deploy-broker.sites.svc.cluster.local:8080
         run: |
-          kubectl create configmap public-coredns-zones \
-            --from-file=db.be-a.dev=zones/db.be-a.dev \
-            -n platform \
-            --dry-run=client -o yaml | kubectl apply -f -
+          set -euo pipefail
+          TOKEN=$(curl -sS --fail-with-body --max-time 15 --retry 2 --retry-delay 1 \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=be-a-dev-deploy" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
+          test -n "$TOKEN"
+          curl -sS --fail-with-body --max-time 60 --retry 2 --retry-delay 2 -X POST "$BROKER_URL/zones" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "X-GitHub-SHA: $GITHUB_SHA" \
+            --data-binary @zones/db.be-a.dev

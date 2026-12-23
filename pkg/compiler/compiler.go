@@ -94,8 +94,10 @@ func (c *Compiler) CompileDirectory(domainsDir, outDir string) (map[string]int, 
 
 func (c *Compiler) GenerateZone(zone string, configs []*models.DomainConfig) (string, error) {
 	origin := dns.Fqdn(zone)
-	now := time.Now().UTC()
-	serial := uint32(now.Year()*1000000 + int(now.Month())*10000 + now.Day()*100 + 1)
+	// Use a Unix-time SOA serial so multiple publishes on the same day get
+	// distinct, monotonically increasing serials. RFC 1982 serial arithmetic
+	// permits uint32 wraparound.
+	serial := soaSerial(time.Now())
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("$ORIGIN %s\n", origin))
@@ -274,6 +276,10 @@ func (c *Compiler) GenerateZone(zone string, configs []*models.DomainConfig) (st
 	}
 
 	return sb.String(), nil
+}
+
+func soaSerial(now time.Time) uint32 {
+	return uint32(now.Unix())
 }
 
 func (c *Compiler) VerifyZone(zone, zoneContent string) error {
