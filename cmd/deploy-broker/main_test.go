@@ -29,6 +29,16 @@ const (
 	testWorkflow = "sync-zones.yml"
 )
 
+func TestLoadConfigUsesGitHubJWKSURI(t *testing.T) {
+	t.Setenv("OIDC_ISSUER", defaultIssuer)
+	t.Setenv("OIDC_JWKS_URL", "")
+
+	cfg := loadConfig()
+	if want := defaultIssuer + "/.well-known/jwks"; cfg.jwksURL != want {
+		t.Fatalf("JWKS URL = %q, want %q", cfg.jwksURL, want)
+	}
+}
+
 func testConfig(jwksURL, k8sURL, tokenFile string) config {
 	issuer := "https://token.actions.githubusercontent.com"
 	return config{
