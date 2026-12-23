@@ -25,7 +25,7 @@ spec:
       containers:
         - name: broker
           # Digest pinned from the successful build-broker.yml run.
-          image: ghcr.io/xdearboy/be-a.dev@sha256:68c5a7c5e854920901db59cf7f32c29cfe2fbc001d96df77feb0eae3f281dd66
+          image: ghcr.io/xdearboy/be-a.dev@sha256:886dfc1327eeacfde8d0b9135486ef963d08187f1778e57348f1420e82c6e402
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
