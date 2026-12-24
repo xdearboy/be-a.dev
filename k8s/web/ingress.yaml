@@ -12,7 +12,6 @@ spec:
   tls:
     - hosts:
         - be-a.dev
-        - www.be-a.dev
         - "*.be-a.dev"
       secretName: be-a-dev-tls
   rules:
