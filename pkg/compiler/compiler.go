@@ -186,6 +186,19 @@ func (c *Compiler) GenerateZone(zone string, configs []*models.DomainConfig) (st
 	}
 	sb.WriteString(wildcardA.String() + "\n\n")
 
+	if zone == "be-a.dev" {
+		acmeDelegation := &dns.CNAME{
+			Hdr: dns.RR_Header{
+				Name:   dns.Fqdn(fmt.Sprintf("_acme-challenge.%s", zone)),
+				Rrtype: dns.TypeCNAME,
+				Class:  dns.ClassINET,
+				Ttl:    300,
+			},
+			Target: dns.Fqdn("_acme-challenge.be-a-dev.d3vo.ru"),
+		}
+		sb.WriteString(acmeDelegation.String() + "\n\n")
+	}
+
 	for _, cfg := range configs {
 		subdomainFqdn := dns.Fqdn(fmt.Sprintf("%s.%s", cfg.Subdomain, zone))
 		ttl := uint32(cfg.TTL)

@@ -75,7 +75,7 @@ Our DNS records are served directly by an authoritative CoreDNS DaemonSet bound 
 ### Engineering Highlights
 * **RFC 1982:** Monotonic serial formatting (`YYYYMMDDnn`) updated on every merge.
 * **RFC 2308:** 300-second negative caching TTL ensures newly claimed subdomains propagate globally within 5 minutes.
-* **Wildcard Fallback:** Any unregistered query resolves to the portal, allowing visitors to instantly claim unclaimed names.
+* **Wildcard Fallback:** Any unregistered query resolves to the portal, allowing visitors to instantly claim unclaimed names. The ingress uses an ACME wildcard certificate; its DNS-01 challenge is delegated to the Cloudflare-managed `d3vo.ru` zone.
 * **Automated RDAP Monitoring:** Daily health checks on root domain expiration with Prometheus metrics exports.
 
 ---

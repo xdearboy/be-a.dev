@@ -90,6 +90,17 @@ func TestCompilerGeneration(t *testing.T) {
 	if !strings.Contains(zoneText, "_acme-challenge.alice.be-a.dev.	60	IN	TXT	\"token-123456\"") {
 		t.Errorf("zone text missing _acme-challenge TXT record, got:\n%s", zoneText)
 	}
+	if !strings.Contains(zoneText, "_acme-challenge.be-a.dev.	300	IN	CNAME	_acme-challenge.be-a-dev.d3vo.ru.") {
+		t.Errorf("zone text missing delegated apex ACME challenge, got:\n%s", zoneText)
+	}
+
+	otherZone, err := comp.GenerateZone("example.dev", nil)
+	if err != nil {
+		t.Fatalf("failed to generate unrelated zone: %v", err)
+	}
+	if strings.Contains(otherZone, "_acme-challenge.be-a.dev.") {
+		t.Errorf("be-a.dev ACME delegation leaked into unrelated zone:\n%s", otherZone)
+	}
 
 	// Verify using miekg/dns parser
 	if err := comp.VerifyZone("be-a.dev", zoneText); err != nil {

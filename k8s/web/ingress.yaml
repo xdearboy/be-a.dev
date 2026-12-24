@@ -4,7 +4,7 @@ metadata:
   name: be-a-dev-portal
   namespace: sites
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
+    cert-manager.io/cluster-issuer: letsencrypt-be-a-dev-dns01
     cert-manager.io/private-key-algorithm: ECDSA
     cert-manager.io/private-key-size: "256"
 spec:
@@ -13,6 +13,7 @@ spec:
     - hosts:
         - be-a.dev
         - www.be-a.dev
+        - "*.be-a.dev"
       secretName: be-a-dev-tls
   rules:
     - host: be-a.dev
