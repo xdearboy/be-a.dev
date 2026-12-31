@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schemas/domain.schema.json",
+  "description": "Subdomain for sgjjhvcg",
+  "owner": {
+    "username": "sgjjhvcg"
+  },
+  "records": {
+    "A": [
+      "212.74.39.69"
+    ]
+  },
+  "ttl": 300
+}
