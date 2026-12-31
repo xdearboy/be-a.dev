@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schemas/domain.schema.json",
+  "description": "Subdomain for sgjjhvcg",
+  "owner": {
+    "username": "sgjjhvcg"
+  },
+  "records": {
+    "NS": [
+      "amirns1.be-a.dev.",
+      "amirns2.be-a.dev."
+    ]
+  },
+  "ttl": 300
+}
